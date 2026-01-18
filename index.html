@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>A-Z Robot Quiz</title>
+  <style>
+    :root {
+      --bg-light: #fef9e7;
+      --border-color: #d1d1d1;
+    }
+    body {
+      background-color: var(--bg-light);
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Arial Round MT Bold', 'Helvetica', sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    
+    #quiz-area {
+      height: 15vh; 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      justify-content: center;
+      background-color: #ffffff; 
+      border-bottom: 3px solid #f1c40f;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    #question-text { 
+      font-size: clamp(22px, 7vw, 32px);
+      font-weight: bold; 
+      color: #2c3e50; 
+      text-align: center; 
+      margin: 0;
+    }
+
+    .container { 
+      display: grid; 
+      grid-template-columns: 1fr 1fr; 
+      grid-template-rows: 1fr 1fr; 
+      height: 85vh; 
+      padding: 12px; 
+      gap: 12px; 
+      box-sizing: border-box;
+      flex-grow: 1;
+    }
+    
+    .grid-item { 
+      background: white; 
+      border-radius: 20px; 
+      border: 3px solid var(--border-color);
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      justify-content: center; 
+      position: relative;
+    }
+
+    .abc-label { 
+      font-size: clamp(40px, 12vw, 60px);
+      font-weight: 900; 
+      margin-bottom: 5px; 
+      color: #333; 
+    }
+
+    .robot-unit {
+      width: clamp(70px, 20vw, 90px);
+      height: clamp(65px, 18vw, 85px);
+      background-color: var(--robot-color);
+      border: 3.5px solid #333;
+      border-radius: 18px;
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      justify-content: center;
+      position: relative; 
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      cursor: pointer; 
+      z-index: 5;
+    }
+
+    .robot-unit::before {
+      content: ""; position: absolute; top: -10px; width: 25px; height: 6px;
+      background-color: #FFD700; border: 2.5px solid #333; border-radius: 4px;
+    }
+    .ears { position: absolute; width: calc(100% + 15px); height: 25px; display: flex; justify-content: space-between; z-index: -1; }
+    .ear { width: 6px; height: 22px; background-color: var(--robot-color); border: 2.5px solid #333; border-radius: 4px; }
+    .feet { position: absolute; bottom: -6px; width: 35px; display: flex; justify-content: space-between; }
+    .foot { width: 8px; height: 5px; background-color: #444; border-radius: 2px; }
+
+    .eye-row { display: flex; gap: 10px; margin-bottom: 5px; }
+    .eye { width: 16px; height: 16px; background-color: #000; border-radius: 50%; position: relative; }
+    .eye::after { content: ""; position: absolute; top: 2px; left: 3px; width: 4px; height: 4px; background: #fff; border-radius: 50%; }
+    .mouth { width: 20px; height: 4px; background-color: #333; border-radius: 2px; }
+
+    .robot-unit.correct { transform: scale(1.1); box-shadow: 0 0 20px rgba(0,0,0,0.2); }
+    .robot-unit.correct .eye { background: transparent; }
+    .robot-unit.correct .eye::before { content: ""; width: 16px; height: 16px; border-top: 4px solid #000; border-radius: 50%; position: absolute; top: 6px; }
+    .robot-unit.correct .mouth { height: 10px; border-radius: 0 0 10px 10px; }
+    .robot-unit.wrong { animation: shake 0.4s; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(10px); } }
+
+    .confetti { position: absolute; width: 8px; height: 8px; pointer-events: none; z-index: 100; animation: fall 1.5s ease-out forwards; }
+    @keyframes fall { 0% { transform: translate(0,0); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)) rotate(720deg); opacity: 0; } }
+
+    #start-overlay { position: fixed; inset: 0; background: #ffffff; display: flex; align-items: center; justify-content: center; z-index: 2000; }
+    #start-btn { padding: 15px 40px; background: #3498db; color: white; border: none; border-radius: 50px; font-size: 26px; font-weight: bold; box-shadow: 0 5px 0 #2980b9; }
+  </style>
+</head>
+<body>
+
+  <div id="quiz-area"><div id="question-text">Tap Start!</div></div>
+  <div class="container" id="abc-grid"></div>
+  <div id="start-overlay"><button id="start-btn">Let's Study A to Z!</button></div>
+
+  <script>
+    // AからZまでのデータ
+    const azData = [
+      { char: 'A', code: '#FF5E5E', word: 'Apple' },
+      { char: 'B', code: '#54A0FF', word: 'Banana' },
+      { char: 'C', code: '#7BED9F', word: 'Cat' },
+      { char: 'D', code: '#FFEB3B', word: 'Dog' },
+      { char: 'E', code: '#A55EEA', word: 'Elephant' },
+      { char: 'F', code: '#FFA502', word: 'Fish' },
+      { char: 'G', code: '#1dd1a1', word: 'Grape' },
+      { char: 'H', code: '#ff9f43', word: 'Horse' },
+      { char: 'I', code: '#48dbfb', word: 'Ice cream' },
+      { char: 'J', code: '#ff6b6b', word: 'Juice' },
+      { char: 'K', code: '#5f27cd', word: 'Kangaroo' },
+      { char: 'L', code: '#10ac84', word: 'Lion' },
+      { char: 'M', code: '#f368e0', word: 'Monkey' },
+      { char: 'N', code: '#2e86de', word: 'Nose' },
+      { char: 'O', code: '#ff9f43', word: 'Orange' },
+      { char: 'P', code: '#ee5253', word: 'Panda' },
+      { char: 'Q', code: '#0abde3', word: 'Queen' },
+      { char: 'R', code: '#10ac84', word: 'Rabbit' },
+      { char: 'S', code: '#576574', word: 'Sun' },
+      { char: 'T', code: '#ff9f43', word: 'Tiger' },
+      { char: 'U', code: '#48dbfb', word: 'Umbrella' },
+      { char: 'V', code: '#5f27cd', word: 'Van' },
+      { char: 'W', code: '#1dd1a1', word: 'Watch' },
+      { char: 'X', code: '#2e86de', word: 'Xylophone' },
+      { char: 'Y', code: '#feca57', word: 'Yo-yo' },
+      { char: 'Z', code: '#ee5253', word: 'Zebra' }
+    ];
+
+    let currentTarget = null;
+    let nativeVoice = null;
+    let isTransitioning = false;
+    let audioCtx = null;
+
+    function loadVoices() {
+      const voices = window.speechSynthesis.getVoices();
+      nativeVoice = voices.find(v => v.lang === 'en-US' && (v.name.includes('Google') || v.name.includes('Samantha'))) || voices.find(v => v.lang === 'en-US');
+    }
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    loadVoices();
+
+    function playSuccessSound() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const playTone = (freq, start, dur) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.frequency.setValueAtTime(freq, start);
+        g.gain.setValueAtTime(0.05, start);
+        g.gain.exponentialRampToValueAtTime(0.01, start + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(start); o.stop(start + dur);
+      };
+      const now = audioCtx.currentTime;
+      [523, 659, 783, 1046].forEach((f, i) => playTone(f, now + i*0.1, 0.2));
+    }
+
+    function spawnConfetti(el) {
+      const colors = ['#FF4757','#2ED573','#1E90FF','#FFA502','#FF69B4'];
+      for (let i = 0; i < 25; i++) {
+        const c = document.createElement('div');
+        c.className = 'confetti';
+        c.style.backgroundColor = colors[Math.floor(Math.random()*colors.length)];
+        c.style.setProperty('--tx', `${(Math.random()-0.5)*200}px`);
+        c.style.setProperty('--ty', `${(Math.random()-0.7)*200}px`);
+        c.style.left = '50%'; c.style.top = '50%';
+        el.appendChild(c);
+        setTimeout(() => c.remove(), 1500);
+      }
+    }
+
+    function speak(text) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (nativeVoice) u.voice = nativeVoice;
+      u.lang = 'en-US'; u.rate = 0.8;
+      window.speechSynthesis.speak(u);
+    }
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      document.getElementById('start-overlay').style.display = 'none';
+      nextQuestion();
+    });
+
+    function nextQuestion() {
+      isTransitioning = false;
+      // Zまでの全データからランダムに4つ選ぶ
+      const shuffled = [...azData].sort(() => 0.5 - Math.random());
+      const selected = shuffled.slice(0, 4);
+      
+      const grid = document.getElementById('abc-grid');
+      grid.innerHTML = '';
+      
+      selected.forEach(data => {
+        const div = document.createElement('div');
+        div.className = 'grid-item';
+        div.innerHTML = `
+          <div class="abc-label">${data.char}</div>
+          <div class="robot-unit" style="--robot-color: ${data.code}" onclick="check('${data.char}', this)">
+            <div class="ears"><div class="ear"></div><div class="ear"></div></div>
+            <div class="eye-row"><div class="eye"></div><div class="eye"></div></div>
+            <div class="mouth"></div>
+            <div class="feet"><div class="foot"></div><div class="foot"></div></div>
+          </div>
+        `;
+        grid.appendChild(div);
+      });
+
+      currentTarget = selected[Math.floor(Math.random() * 4)];
+      document.getElementById('question-text').innerText = `Where is ${currentTarget.char}?`;
+      speak(`Where is the letter ${currentTarget.char}?`);
+    }
+
+    function check(char, el) {
+      if (isTransitioning || el.classList.contains('correct')) return;
+      if (char === currentTarget.char) {
+        isTransitioning = true;
+        el.classList.add('correct');
+        playSuccessSound();
+        spawnConfetti(el);
+        speak(`Hurray! That's ${currentTarget.char}. ${currentTarget.char} is for ${currentTarget.word}!`);
+        setTimeout(nextQuestion, 4500);
+      } else {
+        el.classList.add('wrong');
+        speak(`Oops! Try again.`);
+        setTimeout(() => el.classList.remove('wrong'), 500);
+      }
+    }
+  </script>
+</body>
+</html>
